@@ -11,7 +11,10 @@ export function attachEventDemos(root) {
     const el = root.querySelector(`#${id}`);
     if (el) el.textContent = text;
   };
-  const clickDemo = () => setText("clickMsg", "Button was clicked!");
+  const clickDemo = () => {
+    setText("clickMsg", "Button was clicked!");
+    alert("Button was clicked!"); // lesson mein dikhaye gaye code jaisa
+  };
 
   on("clickBtn", "click", clickDemo);
 

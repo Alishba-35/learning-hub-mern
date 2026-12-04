@@ -24,6 +24,14 @@ const fmt = (v) => {
 for (const m of ['log', 'info', 'warn', 'error']) {
   console[m] = (...a) => send(m === 'error' ? 'error' : 'log', a.map(fmt).join(' '));
 }
+// alert/confirm/prompt khula ho to timeout ki ginti rok do
+for (const m of ['alert', 'confirm', 'prompt']) {
+  const native = window[m].bind(window);
+  window[m] = (...a) => {
+    send('pause', '');
+    try { return native(...a); } finally { send('resume', ''); }
+  };
+}
 addEventListener('error', (e) => send('error', e.message));
 addEventListener('unhandledrejection', (e) => send('error', String(e.reason)));
 try { new Function(code)(); } catch (e) { send('error', e.message); }
@@ -75,6 +83,7 @@ export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
     const d = e.data;
     if (!d || e.source !== frameRef.current?.contentWindow || d.runId !== runIdRef.current) return;
     if (d.type === 'done') setRun((r) => ({ ...r, running: false }));
+    else if (d.type === 'pause' || d.type === 'resume') setRun((r) => ({ ...r, paused: d.type === 'pause' }));
     else setLines((l) => [...l, { error: d.type === 'error', text: d.text }]);
   }, []);
 
@@ -85,13 +94,13 @@ export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
 
   // Agar code kabhi khatam na ho (jaise infinite loop wala async kaam) to 5 second baad rok do
   useEffect(() => {
-    if (!run.running) return undefined;
+    if (!run.running || run.paused) return undefined;
     const t = setTimeout(() => {
       setLines((l) => [...l, { error: true, text: 'Execution timed out' }]);
       setRun((r) => ({ ...r, running: false }));
     }, TIMEOUT_MS);
     return () => clearTimeout(t);
-  }, [run.running, run.id]);
+  }, [run.running, run.paused, run.id]);
 
   const execute = () => {
     runIdRef.current += 1;
@@ -141,7 +150,7 @@ export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
           key={run.id}
           ref={frameRef}
           title="code runner"
-          sandbox="allow-scripts"
+          sandbox="allow-scripts allow-modals"
           srcDoc={buildRunnerDoc(code, run.id)}
           hidden
         />

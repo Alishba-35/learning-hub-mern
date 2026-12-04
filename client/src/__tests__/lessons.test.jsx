@@ -190,7 +190,7 @@ describe('lesson blocks', () => {
 
     const frame = container.querySelector('iframe[title="code runner"]');
     // no same-origin: the code cannot touch this app's cookies, tokens or DOM
-    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-modals');
     // user code is embedded as JSON with "<" escaped, so a closing script tag cannot break out
     const doc = frame.getAttribute('srcdoc');
     expect(doc).not.toContain('</script><script>alert(1)');
