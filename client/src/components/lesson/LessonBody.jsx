@@ -38,11 +38,11 @@ function addTryBlocks(html, slug, widgets) {
   return box.innerHTML;
 }
 
-function Widget({ block, draftIndex }) {
+function Widget({ block, draftIndex, slug }) {
   if (block.kind === 'try') return <TryBlock code={block.code} language={block.language} open={block.open} />;
   if (block.kind === 'demo') {
     // jo zaban browser mein chal sakti hai wo editable, baqi (C++, Java...) pehle jaisi
-    return RUNNABLE.has(block.language) && languageFor(block.language, block.code) ? (
+    return RUNNABLE.has(block.language) && languageFor(slug, block.code) ? (
       <PlaygroundBlock code={block.code} language={block.language} persist={false} />
     ) : (
       <DemoBlock code={block.code} output={block.output} />
@@ -81,7 +81,7 @@ export default function LessonBody({ blocks }) {
   return (
     <>
       <div ref={setRoot} dangerouslySetInnerHTML={{ __html: html }} />
-      {hosts.map((host, i) => widgets[i] && createPortal(<Widget {...widgets[i]} />, host, i))}
+      {hosts.map((host, i) => widgets[i] && createPortal(<Widget {...widgets[i]} slug={slug} />, host, i))}
     </>
   );
 }

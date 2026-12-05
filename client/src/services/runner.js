@@ -20,6 +20,8 @@ export function languageFor(lessonSlug, code) {
   if (!base || !text) return '';
   if (/^(\$ |mkdir |cd |npm |npx |pip |git |node |tsc |python3? )/.test(text)) return '';
   if (isJson(text)) return '';
+  // import/require ko files aur Node chahiye, browser mein nahi chal sakte
+  if ((base === 'javascript' || base === 'typescript') && /^\s*import[\s{]|\brequire\(/m.test(text)) return '';
   if (/^<[!a-zA-Z]/.test(text)) return 'html';
   return base;
 }

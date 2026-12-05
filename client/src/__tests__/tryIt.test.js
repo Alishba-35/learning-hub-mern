@@ -9,6 +9,10 @@ describe('Edit & Run helpers', () => {
     expect(languageFor('typescript', 'npx tsc --init')).toBe('');
     expect(languageFor('javascript', '{ "a": 1 }')).toBe('');
     expect(languageFor('java', 'class A {}')).toBe('');
+    // Node/Express lessons aur import wala code browser mein nahi chalta
+    expect(languageFor('nodejs', 'console.log(1)')).toBe('');
+    expect(languageFor('javascript', "import fs from 'node:fs';")).toBe('');
+    expect(languageFor('javascript', "const x = require('express');")).toBe('');
   });
 
   it('prepares the elements and variables an example needs', () => {

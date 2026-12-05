@@ -6,6 +6,7 @@ import './styles/theme.css';
 import './index.css';
 import './styles/lessons.css';
 import './styles/dashboard.css';
+import './styles/animations.css';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx';
 import { ThemeProvider } from './context/ThemeProvider.jsx';
