@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLesson } from '../../context/lessonContext.js';
 import { clearLocalDraft, readLocalDraft, writeLocalDraft } from '../../services/draftStore.js';
+import { buildRunnerDoc, sampleHtml, usesDom } from '../../services/runner.js';
 
 const TIMEOUT_MS = 5000;
 
@@ -10,34 +11,6 @@ const STATUS_TEXT = {
   offline: 'Offline: saved on this device',
   restored: 'Your draft was restored',
 };
-
-// User ka code ek sandboxed iframe mein chalta hai: wo is app ke cookies, tokens ya page tak pahunch hi nahi sakta.
-function buildRunnerDoc(code, runId) {
-  const payload = JSON.stringify({ code, runId }).replace(/</g, '\\u003c');
-  return `<!doctype html><html><body><script>
-const { code, runId } = ${payload};
-const send = (type, text) => parent.postMessage({ runId, type, text }, '*');
-const fmt = (v) => {
-  if (typeof v === 'string') return v;
-  try { const s = JSON.stringify(v); return s === undefined ? String(v) : s; } catch { return String(v); }
-};
-for (const m of ['log', 'info', 'warn', 'error']) {
-  console[m] = (...a) => send(m === 'error' ? 'error' : 'log', a.map(fmt).join(' '));
-}
-// alert/confirm/prompt khula ho to timeout ki ginti rok do
-for (const m of ['alert', 'confirm', 'prompt']) {
-  const native = window[m].bind(window);
-  window[m] = (...a) => {
-    send('pause', '');
-    try { return native(...a); } finally { send('resume', ''); }
-  };
-}
-addEventListener('error', (e) => send('error', e.message));
-addEventListener('unhandledrejection', (e) => send('error', String(e.reason)));
-try { new Function(code)(); } catch (e) { send('error', e.message); }
-send('done', '');
-</script></body></html>`;
-}
 
 // Server aur is device ki copy mein se jo nayi ho wohi wapas aati hai
 function findDraft(lesson, index) {
@@ -49,8 +22,15 @@ function findDraft(lesson, index) {
   return localTime > serverTime ? { code: local.code, fromLocal: true } : { code: server.code, fromLocal: false };
 }
 
-export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
-  const lesson = useLesson();
+// User ka code ek sandboxed iframe mein chalta hai: wo is app ke cookies, tokens ya page tak pahunch hi nahi sakta.
+// persist = false: "Edit & Run" wale examples, in ka draft save nahi hota
+export default function PlaygroundBlock({ code: original, draftIndex = 0, language = 'javascript', persist = true }) {
+  const context = useLesson();
+  const lesson = persist ? context : null;
+  const markup = language === 'html' || language === 'css';
+  const needsHtml = language === 'css' || ((language === 'javascript' || language === 'typescript') && usesDom(original));
+  const visible = markup || needsHtml;
+  const [html, setHtml] = useState(() => (needsHtml ? sampleHtml(language, original) : ''));
   const [restored] = useState(() => (lesson ? findDraft(lesson, draftIndex) : null));
   const [code, setCode] = useState(restored ? restored.code : original);
   const [status, setStatus] = useState(restored ? 'restored' : '');
@@ -102,10 +82,22 @@ export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
     return () => clearTimeout(t);
   }, [run.running, run.paused, run.id]);
 
-  const execute = () => {
+  const execute = async () => {
     runIdRef.current += 1;
+    const id = runIdRef.current;
     setLines([]);
-    setRun({ id: runIdRef.current, running: true });
+    let source = code;
+    if (language === 'typescript') {
+      try {
+        const { transform } = await import('sucrase');
+        source = transform(code, { transforms: ['typescript'] }).code;
+      } catch (e) {
+        setLines([{ error: true, text: e.message }]);
+        setRun({ id: 0, running: false });
+        return;
+      }
+    }
+    setRun({ id, running: true, doc: buildRunnerDoc({ language, code: source, html, runId: id }) });
   };
 
   return (
@@ -119,6 +111,12 @@ export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
         aria-label="Code editor"
         onChange={(e) => changeCode(e.target.value)}
       />
+      {needsHtml && (
+        <label className="d-block mt-2">
+          HTML used by this example (you can change it too)
+          <textarea className="form-control font-monospace" rows={4} value={html} spellCheck={false} onChange={(e) => setHtml(e.target.value)} />
+        </label>
+      )}
       <div className="d-flex align-items-center flex-wrap gap-2 mt-2">
         <button type="button" className="btn btn-success" onClick={execute} disabled={run.running}>
           {run.running ? 'Running...' : 'Run Code'}
@@ -132,6 +130,7 @@ export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
           {STATUS_TEXT[status] || ''}
         </span>
       </div>
+      {language === 'python' && run.paused && <p className="small mt-2">Loading Python (first time takes a little longer)...</p>}
       <h3 className="mt-3">Console Output:</h3>
       <div
         className="bg-dark p-3 rounded"
@@ -149,10 +148,12 @@ export default function PlaygroundBlock({ code: original, draftIndex = 0 }) {
         <iframe
           key={run.id}
           ref={frameRef}
-          title="code runner"
-          sandbox="allow-scripts allow-modals"
-          srcDoc={buildRunnerDoc(code, run.id)}
-          hidden
+          title={visible ? 'live preview' : 'code runner'}
+          className={visible ? 'w-100 mt-2 border rounded bg-white' : undefined}
+          style={visible ? { height: 240 } : undefined}
+          sandbox={visible ? 'allow-scripts allow-modals allow-forms' : 'allow-scripts allow-modals'}
+          srcDoc={run.doc}
+          hidden={!visible}
         />
       )}
     </div>

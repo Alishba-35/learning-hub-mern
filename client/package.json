@@ -15,7 +15,8 @@
     "dompurify": "^3.4.17",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.4"
+    "react-router-dom": "^7.18.4",
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
