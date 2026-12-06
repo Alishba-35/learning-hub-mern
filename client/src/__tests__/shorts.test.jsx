@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../App.jsx';
@@ -63,13 +63,34 @@ describe('Short Study page', () => {
     expect(document.querySelectorAll('iframe')).toHaveLength(0);
 
     await userEvent.click(screen.getByRole('button', { name: 'Play Video 1' }));
-    expect(document.querySelector('iframe').getAttribute('src')).toBe(youtubeEmbed('abcdefghi01'));
+    expect(document.querySelector('iframe').getAttribute('src')).toBe(youtubeEmbed('abcdefghi01', true));
 
     await userEvent.click(screen.getByRole('button', { name: 'Play Video 2' }));
     const frames = document.querySelectorAll('iframe');
     expect(frames).toHaveLength(1);
-    expect(frames[0].getAttribute('src')).toBe(youtubeEmbed('abcdefghi02'));
+    expect(frames[0].getAttribute('src')).toBe(youtubeEmbed('abcdefghi02', true));
     expect(screen.getByRole('button', { name: 'Play Video 1' })).toBeTruthy();
+  });
+
+  it('autoplays (muted) the video that scrolls into view and stops it when it leaves', async () => {
+    const observers = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb) { this.cb = cb; observers.push(this); }
+      observe() { this.live = true; }
+      disconnect() { this.live = false; }
+    });
+    mockApi({ 'GET /api/videos?page=1': () => json(200, { videos: [video(1), video(2)], page: 1, pages: 1, total: 2 }) });
+    renderApp('/shorts');
+    await screen.findByRole('heading', { name: 'Video 1' });
+    expect(document.querySelectorAll('iframe')).toHaveLength(0);
+
+    act(() => observers[0].cb([{ intersectionRatio: 0.8 }]));
+    expect(document.querySelector('iframe').getAttribute('src')).toContain('mute=1');
+
+    // jis card ka observer abhi zinda hai wohi sunega: sab ko "screen se bahar" bata do
+    act(() => observers.forEach((o) => o.live && o.cb([{ intersectionRatio: 0 }])));
+    expect(document.querySelectorAll('iframe')).toHaveLength(0);
+    vi.unstubAllGlobals();
   });
 
   it('plays an uploaded file in a video element', async () => {

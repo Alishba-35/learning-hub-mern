@@ -35,8 +35,8 @@
 }
 .short-card {
   width: 100%;
-  max-width: 360px;
-  padding: 14px;
+  max-width: 250px; /* chhota card: height pehle se kam */
+  padding: 10px;
   border-radius: 12px;
   background: var(--card-bg);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);

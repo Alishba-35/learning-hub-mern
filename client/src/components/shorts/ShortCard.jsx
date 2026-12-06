@@ -1,24 +1,41 @@
+import { useEffect, useRef } from 'react';
 import { youtubeEmbed, youtubeThumb } from '../../services/shorts.js';
 
 // Ek video. Pehle sirf thumbnail + Play button; player tab load hota hai jab user Play dabaye.
 // Page par ek waqt mein ek hi video chalta hai (active), is liye page tez rehta hai.
-export default function ShortCard({ video, active, onPlay, onDelete, onApprove, children }) {
+// autoplayInView: card screen par (60% se zyada) aate hi chalne lagta hai, jaate hi ruk jata hai.
+// Browser awaaz ke saath khud chalne nahi deta, is liye is surat mein pehle mute hota hai (player ke button se awaaz on karein).
+export default function ShortCard({ video, active, onPlay, onDelete, onApprove, autoplayInView = false, children }) {
   const isYoutube = video.source === 'youtube';
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!autoplayInView || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.intersectionRatio >= 0.6) onPlay(video.id);
+        else if (entry.intersectionRatio < 0.3 && active) onPlay(null);
+      },
+      { threshold: [0, 0.3, 0.6] }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [autoplayInView, active, onPlay, video.id]);
 
   return (
-    <article className="short-card">
+    <article className="short-card" ref={ref}>
       <div className="short-frame">
         {active ? (
           isYoutube ? (
             <iframe
-              src={youtubeEmbed(video.youtubeId)}
+              src={youtubeEmbed(video.youtubeId, autoplayInView)}
               title={video.title}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
             />
           ) : (
-            <video src={video.streamUrl} controls autoPlay playsInline preload="metadata" />
+            <video src={video.streamUrl} controls autoPlay muted={autoplayInView} loop={autoplayInView} playsInline preload="metadata" />
           )
         ) : (
           <button type="button" className="short-play" onClick={() => onPlay(video.id)} aria-label={`Play ${video.title}`}>

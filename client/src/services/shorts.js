@@ -4,8 +4,8 @@ import { request } from './api.js';
 export const MAX_TITLE = 100;
 
 export const youtubeThumb = (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-export const youtubeEmbed = (id) =>
-  `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+export const youtubeEmbed = (id, muted = false) =>
+  `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1${muted ? '&mute=1' : ''}`;
 
 export const ALLOWED_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
 

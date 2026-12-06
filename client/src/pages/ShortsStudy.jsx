@@ -54,6 +54,9 @@ export default function ShortsStudy() {
       <div className="shorts-head">
         <h1>Short Study Videos</h1>
         <div className="shorts-head-links">
+          <Link className="btn btn-success btn-sm" to="/languages">
+            &larr; Deep Study
+          </Link>
           <Link className="btn btn-primary btn-sm" to="/shorts/add">
             Add a video
           </Link>
@@ -90,7 +93,7 @@ export default function ShortsStudy() {
 
       <div className="shorts-gallery">
         {videos.map((v) => (
-          <ShortCard key={v.id} video={v} active={activeId === v.id} onPlay={setActiveId} />
+          <ShortCard key={v.id} video={v} active={activeId === v.id} onPlay={setActiveId} autoplayInView />
         ))}
       </div>
 

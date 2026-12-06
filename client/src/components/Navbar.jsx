@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
@@ -8,6 +8,7 @@ import ThemeToggle from './ThemeToggle.jsx';
 export default function Navbar({ onToggleTopics }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const onShorts = useLocation().pathname.startsWith('/shorts');
   const close = () => setOpen(false);
 
   return (
@@ -59,6 +60,11 @@ export default function Navbar({ onToggleTopics }) {
 
           <div className="d-flex align-items-center gap-3">
             <ThemeToggle />
+            {onShorts && (
+              <NavLink className="btn btn-success btn-sm" to="/languages" onClick={close}>
+                Deep Study
+              </NavLink>
+            )}
             <NavLink className="btn btn-outline-light btn-sm" to="/shorts" onClick={close}>
               Shorts Study
             </NavLink>
