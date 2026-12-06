@@ -1,13 +1,27 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { youtubeEmbed, youtubeThumb } from '../../services/shorts.js';
 
 // Ek video. Pehle sirf thumbnail + Play button; player tab load hota hai jab user Play dabaye.
 // Page par ek waqt mein ek hi video chalta hai (active), is liye page tez rehta hai.
 // autoplayInView: card screen par (60% se zyada) aate hi chalne lagta hai, jaate hi ruk jata hai.
-// Browser awaaz ke saath khud chalne nahi deta, is liye is surat mein pehle mute hota hai (player ke button se awaaz on karein).
+// Awaaz: agar user page par pehle click/tap kar chuka hai (jaise "Shorts Study" dabana) to video awaaz ke saath chalti hai.
+// Browser bina click ke awaaz wali autoplay rokta hai (jaise seedha /shorts refresh karna), tab mute chalti hai aur player ke button se awaaz on hoti hai.
 export default function ShortCard({ video, active, onPlay, onDelete, onApprove, autoplayInView = false, children }) {
   const isYoutube = video.source === 'youtube';
   const ref = useRef(null);
+  const videoRef = useRef(null);
+  // active hone ke waqt ek dafa tay hota hai (beech mein badle to player dobara load na ho)
+  const sound = useMemo(() => !autoplayInView || (active && navigator.userActivation?.hasBeenActive === true), [autoplayInView, active]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!active || !el || !sound) return;
+    // awaaz ke saath chalne se roka gaya to mute kar ke chala do
+    el.play()?.catch(() => {
+      el.muted = true;
+      el.play()?.catch(() => {});
+    });
+  }, [active, sound]);
 
   useEffect(() => {
     if (!autoplayInView || typeof IntersectionObserver === 'undefined') return undefined;
@@ -28,14 +42,14 @@ export default function ShortCard({ video, active, onPlay, onDelete, onApprove, 
         {active ? (
           isYoutube ? (
             <iframe
-              src={youtubeEmbed(video.youtubeId, autoplayInView)}
+              src={youtubeEmbed(video.youtubeId, !sound)}
               title={video.title}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
             />
           ) : (
-            <video src={video.streamUrl} controls autoPlay muted={autoplayInView} loop={autoplayInView} playsInline preload="metadata" />
+            <video ref={videoRef} src={video.streamUrl} controls autoPlay muted={!sound} loop={autoplayInView} playsInline preload="metadata" />
           )
         ) : (
           <button type="button" className="short-play" onClick={() => onPlay(video.id)} aria-label={`Play ${video.title}`}>

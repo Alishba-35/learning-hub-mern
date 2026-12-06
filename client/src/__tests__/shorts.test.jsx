@@ -93,6 +93,22 @@ describe('Short Study page', () => {
     vi.unstubAllGlobals();
   });
 
+  it('autoplays with sound when the user has already interacted with the page', async () => {
+    const observers = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb) { this.cb = cb; observers.push(this); }
+      observe() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('navigator', { ...navigator, userActivation: { hasBeenActive: true } });
+    mockApi({ 'GET /api/videos?page=1': () => json(200, { videos: [video(1)], page: 1, pages: 1, total: 1 }) });
+    renderApp('/shorts');
+    await screen.findByRole('heading', { name: 'Video 1' });
+    act(() => observers[0].cb([{ intersectionRatio: 0.9 }]));
+    expect(document.querySelector('iframe').getAttribute('src')).not.toContain('mute=1');
+    vi.unstubAllGlobals();
+  });
+
   it('plays an uploaded file in a video element', async () => {
     const up = video(3, { source: 'upload', youtubeId: null, streamUrl: '/api/videos/v3/stream?exp=1&sig=abc' });
     mockApi({ 'GET /api/videos?page=1': () => json(200, { videos: [up], page: 1, pages: 1, total: 1 }) });
